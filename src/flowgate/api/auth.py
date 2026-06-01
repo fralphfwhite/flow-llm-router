@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 _active_tokens: dict[str, float] = {}
+_MAX_ACTIVE_TOKENS = 1000
 
 
 class SetupRequest(BaseModel):
@@ -65,8 +66,18 @@ def _get_token_ttl(request: Request) -> int:
     return 3600
 
 
+def _purge_expired_tokens() -> None:
+    """Remove expired entries from the in-memory token store."""
+    now = time.time()
+    expired = [t for t, exp in _active_tokens.items() if now > exp]
+    for t in expired:
+        del _active_tokens[t]
+
+
 def create_auth_token(request: Request) -> str:
     """Generate a random token and store it with expiry."""
+    if len(_active_tokens) >= _MAX_ACTIVE_TOKENS:
+        _purge_expired_tokens()
     token = secrets.token_urlsafe(32)
     ttl = _get_token_ttl(request)
     _active_tokens[token] = time.time() + ttl
@@ -116,7 +127,7 @@ async def auth_setup(body: SetupRequest, request: Request):
         init_db(db_path)
     except Exception as exc:
         logger.exception("init_db failed during setup")
-        raise HTTPException(status_code=500, detail=f"Database initialization failed: {exc}") from exc
+        raise HTTPException(status_code=500, detail="Database initialization failed") from exc
 
     try:
         session = get_session(db_path)
@@ -144,7 +155,7 @@ async def auth_setup(body: SetupRequest, request: Request):
         raise
     except Exception as exc:
         logger.exception("Unexpected error during vault setup")
-        raise HTTPException(status_code=500, detail=f"Setup failed: {exc}") from exc
+        raise HTTPException(status_code=500, detail="Setup failed") from exc
 
     _load_encrypted_cache(vault, db_path)
 
@@ -161,7 +172,7 @@ async def auth_verify(body: VerifyRequest, request: Request):
         init_db(db_path)
     except Exception as exc:
         logger.exception("init_db failed during verify")
-        raise HTTPException(status_code=500, detail=f"Database initialization failed: {exc}") from exc
+        raise HTTPException(status_code=500, detail="Database initialization failed") from exc
 
     try:
         session = get_session(db_path)
@@ -184,7 +195,7 @@ async def auth_verify(body: VerifyRequest, request: Request):
         raise
     except Exception as exc:
         logger.exception("Unexpected error during vault verify")
-        raise HTTPException(status_code=500, detail=f"Verify failed: {exc}") from exc
+        raise HTTPException(status_code=500, detail="Verify failed") from exc
 
     token = create_auth_token(request)
     ttl = _get_token_ttl(request)

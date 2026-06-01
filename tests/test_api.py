@@ -271,68 +271,88 @@ class TestHealth:
 
 
 class TestStatsOverview:
-    async def test_empty_stats(self, client):
+    async def test_stats_requires_auth(self, client):
         resp = await client.get("/api/stats/overview?period=today")
+        assert resp.status_code == 401
+
+    async def test_empty_stats(self, authed_client):
+        resp = await authed_client.get("/api/stats/overview?period=today")
         assert resp.status_code == 200
         data = resp.json()["data"]
         assert data["total_requests"] == 0
         assert "total_tokens" in data
         assert data["success_rate"] == 100.0
 
-    async def test_period_parameter(self, client):
+    async def test_period_parameter(self, authed_client):
         for period in ["today", "week", "month"]:
-            resp = await client.get(f"/api/stats/overview?period={period}")
+            resp = await authed_client.get(f"/api/stats/overview?period={period}")
             assert resp.status_code == 200
 
-    async def test_invalid_period_rejected(self, client):
-        resp = await client.get("/api/stats/overview?period=year")
+    async def test_invalid_period_rejected(self, authed_client):
+        resp = await authed_client.get("/api/stats/overview?period=year")
         assert resp.status_code == 422
 
 
 class TestStatsTimeline:
-    async def test_timeline_empty(self, client):
+    async def test_timeline_requires_auth(self, client):
         resp = await client.get("/api/stats/timeline?granularity=hour&days=1")
+        assert resp.status_code == 401
+
+    async def test_timeline_empty(self, authed_client):
+        resp = await authed_client.get("/api/stats/timeline?granularity=hour&days=1")
         assert resp.status_code == 200
         data = resp.json()
         assert data["success"] is True
         assert isinstance(data["data"], list)
 
-    async def test_timeline_granularity_day(self, client):
-        resp = await client.get("/api/stats/timeline?granularity=day&days=7")
+    async def test_timeline_granularity_day(self, authed_client):
+        resp = await authed_client.get("/api/stats/timeline?granularity=day&days=7")
         assert resp.status_code == 200
 
-    async def test_timeline_invalid_granularity(self, client):
-        resp = await client.get("/api/stats/timeline?granularity=minute")
+    async def test_timeline_invalid_granularity(self, authed_client):
+        resp = await authed_client.get("/api/stats/timeline?granularity=minute")
         assert resp.status_code == 422
 
 
 class TestStatsProviders:
-    async def test_providers_empty(self, client):
+    async def test_providers_requires_auth(self, client):
         resp = await client.get("/api/stats/providers")
+        assert resp.status_code == 401
+
+    async def test_providers_empty(self, authed_client):
+        resp = await authed_client.get("/api/stats/providers")
         assert resp.status_code == 200
         assert resp.json()["data"] == []
 
 
 class TestLogs:
-    async def test_logs_empty(self, client):
+    async def test_logs_requires_auth(self, client):
         resp = await client.get("/api/logs")
+        assert resp.status_code == 401
+
+    async def test_log_detail_requires_auth(self, client):
+        resp = await client.get("/api/logs/some-id")
+        assert resp.status_code == 401
+
+    async def test_logs_empty(self, authed_client):
+        resp = await authed_client.get("/api/logs")
         assert resp.status_code == 200
         body = resp.json()
         assert body["data"] == []
         assert body["meta"]["total"] == 0
 
-    async def test_logs_pagination_defaults(self, client):
-        resp = await client.get("/api/logs")
+    async def test_logs_pagination_defaults(self, authed_client):
+        resp = await authed_client.get("/api/logs")
         meta = resp.json()["meta"]
         assert meta["page"] == 1
         assert meta["size"] == 50
 
-    async def test_log_detail_not_found(self, client):
-        resp = await client.get("/api/logs/nonexistent-id")
+    async def test_log_detail_not_found(self, authed_client):
+        resp = await authed_client.get("/api/logs/nonexistent-id")
         assert resp.status_code == 404
 
-    async def test_logs_pagination_params(self, client):
-        resp = await client.get("/api/logs?page=2&size=10")
+    async def test_logs_pagination_params(self, authed_client):
+        resp = await authed_client.get("/api/logs?page=2&size=10")
         assert resp.status_code == 200
         meta = resp.json()["meta"]
         assert meta["page"] == 2
