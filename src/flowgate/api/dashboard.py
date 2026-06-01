@@ -37,6 +37,7 @@ def _period_start(period: str) -> datetime:
 async def stats_overview(
     request: Request,
     period: str = Query("today", pattern="^(today|week|month)$"),
+    _auth: bool = Depends(verify_auth_token),
 ):
     db_path = _get_db_path(request)
     since = _period_start(period)
@@ -84,6 +85,7 @@ async def stats_timeline(
     request: Request,
     granularity: str = Query("hour", pattern="^(hour|day)$"),
     days: int = Query(7, ge=1, le=365),
+    _auth: bool = Depends(verify_auth_token),
 ):
     db_path = _get_db_path(request)
     since = datetime.now(timezone.utc) - timedelta(days=days)
@@ -124,6 +126,7 @@ async def stats_timeline(
 async def stats_providers(
     request: Request,
     days: int = Query(30, ge=1, le=365),
+    _auth: bool = Depends(verify_auth_token),
 ):
     db_path = _get_db_path(request)
     since = datetime.now(timezone.utc) - timedelta(days=days)
@@ -163,6 +166,7 @@ async def stats_models(
     request: Request,
     days: int = Query(30, ge=1, le=365),
     limit: int = Query(10, ge=1, le=100),
+    _auth: bool = Depends(verify_auth_token),
 ):
     db_path = _get_db_path(request)
     since = datetime.now(timezone.utc) - timedelta(days=days)
@@ -206,6 +210,7 @@ async def list_logs(
     model: Optional[str] = None,
     status: Optional[str] = None,
     session_id: Optional[str] = None,
+    _auth: bool = Depends(verify_auth_token),
 ):
     db_path = _get_db_path(request)
     session = get_session(db_path)
@@ -266,7 +271,7 @@ async def list_logs(
 # ─── Log Detail ───
 
 @router.get("/logs/{log_id}")
-async def get_log(log_id: str, request: Request):
+async def get_log(log_id: str, request: Request, _auth: bool = Depends(verify_auth_token)):
     db_path = _get_db_path(request)
     session = get_session(db_path)
     try:
@@ -316,7 +321,7 @@ async def health():
 # ─── Server config (read-only, for frontend display) ───
 
 @router.get("/server-config")
-async def server_config(request: Request):
+async def server_config(request: Request, _auth: bool = Depends(verify_auth_token)):
     """Return non-sensitive server config so the frontend can display it."""
     settings = getattr(request.app.state, "settings", None)
     if settings is None:

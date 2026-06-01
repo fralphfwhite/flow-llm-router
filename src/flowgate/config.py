@@ -85,9 +85,18 @@ class IPWhitelistConfig:
 
 
 @dataclass
+class CORSConfig:
+    allowed_origins: list[str] = field(default_factory=lambda: [
+        "http://127.0.0.1:7798",
+        "http://localhost:7798",
+    ])
+
+
+@dataclass
 class SecurityConfig:
     vault_enabled: bool = True
     ip_whitelist: IPWhitelistConfig = field(default_factory=IPWhitelistConfig)
+    cors: CORSConfig = field(default_factory=CORSConfig)
     auth_token_ttl_minutes: int = 60
     master_key_path: str = "~/.flowgate/master.key"
 
@@ -190,6 +199,7 @@ def load_settings(config_path: str | None = None) -> Settings:
     if "security" in raw:
         sec = raw["security"]
         ip_cfg = sec.get("ip_whitelist", {})
+        cors_cfg = sec.get("cors", {})
         settings.security = SecurityConfig(
             vault_enabled=sec.get("vault_enabled", True),
             auth_token_ttl_minutes=sec.get("auth_token_ttl_minutes", 60),
@@ -198,6 +208,9 @@ def load_settings(config_path: str | None = None) -> Settings:
                 enabled=ip_cfg.get("enabled", True),
                 mode=ip_cfg.get("mode", "local_only"),
                 allowed_ips=ip_cfg.get("allowed_ips", ["127.0.0.1", "::1"]),
+            ),
+            cors=CORSConfig(
+                allowed_origins=cors_cfg.get("allowed_origins", CORSConfig().allowed_origins),
             ),
         )
 

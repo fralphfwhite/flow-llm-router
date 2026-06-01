@@ -83,9 +83,9 @@ class SmartRouterService:
                 if cfg.mf_embedding_api_key:
                     openai_kwargs["api_key"] = cfg.mf_embedding_api_key
                 elif not os.environ.get("OPENAI_API_KEY"):
-                    # Supply a dummy key so the OpenAI() constructor doesn't raise.
+                    # Supply a placeholder so the OpenAI() constructor doesn't raise.
                     # It only matters for actual MF embedding calls, not BERT.
-                    os.environ["OPENAI_API_KEY"] = "dummy-key-for-routellm-init"
+                    openai_kwargs["api_key"] = "placeholder-for-routellm-init"
                 if cfg.mf_embedding_base_url:
                     openai_kwargs["base_url"] = cfg.mf_embedding_base_url
 

@@ -69,9 +69,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allowed_ips=ip_cfg.allowed_ips,
         )
 
+    cors_origins = settings.security.cors.allowed_origins
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=cors_origins,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -93,18 +94,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # SPA catch-all: serve index.html for any non-API, non-asset path
         index_html = static_dir / "index.html"
 
+        static_root = static_dir.resolve()
+
+        def _safe_static_path(full_path: str) -> Path | None:
+            """Resolve a request path under static_dir; return None if it escapes."""
+            resolved = (static_dir / full_path).resolve()
+            if not str(resolved).startswith(str(static_root)):
+                return None
+            return resolved
+
         @app.get("/{full_path:path}", include_in_schema=False)
         async def spa_fallback(full_path: str):
             if full_path == "api" or full_path.startswith("api/"):
                 raise HTTPException(status_code=404, detail="Not Found")
             # Try an exact file first (e.g. /favicon.ico, /logo.png)
-            candidate = static_dir / full_path
-            if candidate.is_file():
+            candidate = _safe_static_path(full_path)
+            if candidate is not None and candidate.is_file():
                 return FileResponse(candidate)
             # Next.js exports each page as <slug>/index.html
-            page_html = static_dir / full_path / "index.html"
-            if page_html.is_file():
-                return FileResponse(page_html)
+            page = _safe_static_path(full_path + "/index.html")
+            if page is not None and page.is_file():
+                return FileResponse(page)
             return FileResponse(index_html)
 
     return app

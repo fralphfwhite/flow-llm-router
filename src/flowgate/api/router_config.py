@@ -43,7 +43,7 @@ def _strip_classifier_embedding_secrets(body: dict) -> dict:
 # ─── GET /api/router/config ───
 
 @router.get("/config")
-async def get_router_config(request: Request):
+async def get_router_config(request: Request, _auth: bool = Depends(verify_auth_token)):
     service = _get_service(request)
     if service is None:
         return {"success": True, "data": SmartRouterService(
@@ -96,7 +96,7 @@ async def update_router_config(
 # ─── POST /api/router/test ───
 
 @router.post("/test")
-async def test_router(body: dict, request: Request):
+async def test_router(body: dict, request: Request, _auth: bool = Depends(verify_auth_token)):
     service = _get_service(request)
     if service is None:
         return JSONResponse(status_code=503, content={"success": False, "error": "Service not available"})
@@ -116,6 +116,7 @@ async def test_router(body: dict, request: Request):
 async def router_stats(
     request: Request,
     days: int = Query(7, ge=1, le=365),
+    _auth: bool = Depends(verify_auth_token),
 ):
     db_path = _get_db_path(request)
     since = datetime.now(timezone.utc) - timedelta(days=days)
